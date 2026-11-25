@@ -18,6 +18,8 @@ import java.util.Optional;
 @Repository
 public interface IPlazaRepository extends JpaRepository<Plaza, Long> {
 
+    boolean existsByNumeroAndPlanta(Integer numero, Integer planta);
+
     Page<Plaza> findByPlantaAndTipoAndEstado(
             Integer planta,
             TipoPlaza tipo,

@@ -1,6 +1,8 @@
 package es.safareyes.parkingapp.servicios;
 
 import es.safareyes.parkingapp.excepciones.ElementoNoEncontrado;
+import es.safareyes.parkingapp.excepciones.ElementoDuplicado;
+import es.safareyes.parkingapp.excepciones.ReglaNegocioException;
 import es.safareyes.parkingapp.modelos.EstadoPlaza;
 import es.safareyes.parkingapp.modelos.Plaza;
 import es.safareyes.parkingapp.modelos.TipoPlaza;
@@ -22,6 +24,30 @@ import java.util.Optional;
 public class PlazaService {
 
     private final IPlazaRepository plazaRepository;
+
+    @Transactional
+    public Plaza crearPlaza(Plaza plaza) {
+        if (plaza == null || plaza.getIdPlaza() != null) {
+            throw new ReglaNegocioException("Debe indicarse una plaza nueva sin identificador");
+        }
+        if (plaza.getNumero() == null || plaza.getNumero() <= 0) {
+            throw new ReglaNegocioException("El número de plaza debe ser positivo");
+        }
+        if (plaza.getPlanta() == null || plaza.getPlanta() < -3 || plaza.getPlanta() > -1) {
+            throw new ReglaNegocioException("La planta debe ser -1, -2 o -3");
+        }
+        if (plaza.getEstado() != null && plaza.getEstado() != EstadoPlaza.LIBRE) {
+            throw new ReglaNegocioException("Una plaza nueva debe empezar en estado LIBRE");
+        }
+        if (plazaRepository.existsByNumeroAndPlanta(plaza.getNumero(), plaza.getPlanta())) {
+            throw new ElementoDuplicado("Ya existe una plaza con ese número en la misma planta");
+        }
+        if (plaza.getTipo() == null) {
+            plaza.setTipo(TipoPlaza.NORMAL);
+        }
+        plaza.setEstado(EstadoPlaza.LIBRE);
+        return plazaRepository.save(plaza);
+    }
 
     public Page<Plaza> listarPlazas(Integer planta, TipoPlaza tipo, EstadoPlaza estado, Pageable pageable) {
         if (planta != null && tipo != null && estado != null) {

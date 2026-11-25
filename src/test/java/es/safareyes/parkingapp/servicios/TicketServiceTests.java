@@ -1,5 +1,6 @@
 package es.safareyes.parkingapp.servicios;
 
+import es.safareyes.parkingapp.excepciones.ReglaNegocioException;
 import es.safareyes.parkingapp.modelos.Abonado;
 import es.safareyes.parkingapp.modelos.EstadoPlaza;
 import es.safareyes.parkingapp.modelos.EstadoTicket;
@@ -217,6 +218,68 @@ class TicketServiceTests {
 
         assertEquals(EstadoTicket.ACTIVO, ticket.getEstado());
         assertNull(ticket.getHoraSalida());
+        verify(ticketRepository, never()).save(any());
+    }
+
+    @Test
+    void importeAcumulaLosMinutosDeDistintasPromociones() {
+        ticket.setHoraEntrada(LocalDateTime.now().minusMinutes(300).plusSeconds(30));
+        ticket.getPromociones().add(Promocion.builder().activa(true).minDescuento(60).build());
+        ticket.getPromociones().add(Promocion.builder().activa(true).minDescuento(120).build());
+
+        assertEquals(new BigDecimal("11.50"), ticketService.consultarImporteActual(1L));
+        assertNull(ticket.getImporte());
+        assertNull(ticket.getHoraSalida());
+        verify(ticketRepository, never()).save(any());
+    }
+
+    @Test
+    void importeLimitaLosDescuentosAntiguosA180SinBorrarPromociones() {
+        ticket.setHoraEntrada(LocalDateTime.now().minusMinutes(300).plusSeconds(30));
+        ticket.getPromociones().add(Promocion.builder().activa(true).minDescuento(120).build());
+        ticket.getPromociones().add(Promocion.builder().activa(true).minDescuento(120).build());
+
+        assertEquals(new BigDecimal("11.50"), ticketService.consultarImporteActual(1L));
+        assertEquals(2, ticket.getPromociones().size());
+        assertEquals(120, ticket.getPromociones().getFirst().getMinDescuento());
+        verify(ticketRepository, never()).save(any());
+    }
+
+    @Test
+    void pagoGuardaElLimiteYElImporteDescontado() {
+        ticket.setHoraEntrada(LocalDateTime.now().minusMinutes(300).plusSeconds(30));
+        ticket.getPromociones().add(Promocion.builder().activa(true).minDescuento(120).build());
+        ticket.getPromociones().add(Promocion.builder().activa(true).minDescuento(120).build());
+        when(plazaService.cambiarEstado(1L, EstadoPlaza.OCUPADA, EstadoPlaza.LIBRE)).thenReturn(plaza);
+
+        Ticket pagado = ticketService.pagarTicket(1L);
+
+        assertEquals(180, pagado.getDescuento());
+        assertEquals(new BigDecimal("11.50"), pagado.getImporte());
+        assertEquals(new BigDecimal("8.50"), pagado.getImporteDes());
+        assertEquals(2, pagado.getPromociones().size());
+        verify(ticketRepository).save(ticket);
+    }
+
+    @Test
+    void acumulacionNoDesbordaConDatosAntiguosExcesivos() {
+        ticket.setHoraEntrada(LocalDateTime.now().minusMinutes(300).plusSeconds(30));
+        ticket.getPromociones().add(Promocion.builder().activa(true).minDescuento(Integer.MAX_VALUE).build());
+        ticket.getPromociones().add(Promocion.builder().activa(true).minDescuento(Integer.MAX_VALUE).build());
+
+        assertEquals(new BigDecimal("11.50"), ticketService.consultarImporteActual(1L));
+    }
+
+    @Test
+    void minutosInvalidosNoSeUtilizanParaCalcularElCobro() {
+        Promocion promocion = Promocion.builder().activa(true).minDescuento(-1).build();
+        ticket.getPromociones().add(promocion);
+
+        assertThrows(ReglaNegocioException.class, () -> ticketService.consultarImporteActual(1L));
+        promocion.setMinDescuento(null);
+        assertThrows(ReglaNegocioException.class, () -> ticketService.consultarImporteActual(1L));
+
+        assertNull(ticket.getImporte());
         verify(ticketRepository, never()).save(any());
     }
 }

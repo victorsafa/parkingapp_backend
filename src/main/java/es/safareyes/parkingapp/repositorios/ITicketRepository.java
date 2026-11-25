@@ -5,11 +5,13 @@ import es.safareyes.parkingapp.modelos.EstadoTicket;
 import es.safareyes.parkingapp.modelos.Ticket;
 import es.safareyes.parkingapp.dtos.OcupacionActualView;
 import es.safareyes.parkingapp.dtos.RecaudacionDiariaView;
+import jakarta.persistence.LockModeType;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
@@ -22,6 +24,10 @@ import java.util.Optional;
 public interface ITicketRepository
         extends JpaRepository<Ticket, Long>,
         JpaSpecificationExecutor<Ticket> {
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT t FROM Ticket t WHERE t.idTicket = :id")
+    Optional<Ticket> findByIdParaActualizar(@Param("id") Long id);
 
     Optional<Ticket> findByMatriculaAndEstado(
             String matricula,

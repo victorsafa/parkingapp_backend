@@ -6,6 +6,7 @@ import es.safareyes.parkingapp.dtos.ImporteTicketDTO;
 import es.safareyes.parkingapp.dtos.PagarTicketDTO;
 import es.safareyes.parkingapp.dtos.TicketDTO;
 import es.safareyes.parkingapp.excepciones.ElementoNoEncontrado;
+import es.safareyes.parkingapp.excepciones.ReglaNegocioException;
 import es.safareyes.parkingapp.modelos.Abonado;
 import es.safareyes.parkingapp.modelos.EstadoPlaza;
 import es.safareyes.parkingapp.modelos.EstadoTicket;
@@ -174,13 +175,16 @@ public class TicketService {
     }
 
     private int calcularDescuento(Ticket ticket) {
-        int minutos = 0;
+        long minutos = 0;
         for (Promocion promocion : ticket.getPromociones()) {
             if (Boolean.TRUE.equals(promocion.getActiva())) {
-                minutos = Math.addExact(minutos, promocion.getMinDescuento());
+                if (promocion.getMinDescuento() == null || promocion.getMinDescuento() < 0) {
+                    throw new ReglaNegocioException("Los minutos de descuento no pueden ser nulos ni negativos");
+                }
+                minutos += promocion.getMinDescuento();
             }
         }
-        return minutos;
+        return (int) Math.min(minutos, 180);
     }
 
     private BigDecimal calcularImporte(Tarifa tarifa, int minutos, int descuento) {
