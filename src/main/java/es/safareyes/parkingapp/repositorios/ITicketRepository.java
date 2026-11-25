@@ -1,10 +1,10 @@
 package es.safareyes.parkingapp.repositorios;
 
-import es.safareyes.parkingapp.dto.response.RecaudacionPorEstadoDto;
+import es.safareyes.parkingapp.dtos.RecaudacionPorEstadoDto;
 import es.safareyes.parkingapp.modelos.EstadoTicket;
 import es.safareyes.parkingapp.modelos.Ticket;
-import es.safareyes.parkingapp.proyecciones.OcupacionActualView;
-import es.safareyes.parkingapp.proyecciones.RecaudacionDiariaView;
+import es.safareyes.parkingapp.dtos.OcupacionActualView;
+import es.safareyes.parkingapp.dtos.RecaudacionDiariaView;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.EntityGraph;
@@ -78,7 +78,7 @@ public interface ITicketRepository
     );
 
     @Query("""
-            SELECT new es.safareyes.parkingapp.dto.response.RecaudacionPorEstadoDto(
+            SELECT new es.safareyes.parkingapp.dtos.RecaudacionPorEstadoDto(
                 t.estado,
                 SUM(t.importe)
             )

@@ -1,5 +1,6 @@
 package es.safareyes.parkingapp.servicios;
 
+import es.safareyes.parkingapp.excepciones.ElementoNoEncontrado;
 import es.safareyes.parkingapp.modelos.EstadoPlaza;
 import es.safareyes.parkingapp.modelos.Plaza;
 import es.safareyes.parkingapp.modelos.TipoPlaza;
@@ -46,7 +47,7 @@ public class PlazaService {
     @Transactional
     public Plaza cambiarEstado(Long idPlaza, EstadoPlaza nuevoEstado) {
         Plaza plaza = plazaRepository.findById(idPlaza)
-                .orElseThrow(() -> new IllegalArgumentException("No existe la plaza"));
+                .orElseThrow(() -> new ElementoNoEncontrado("No existe la plaza"));
         return cambiarEstado(idPlaza, plaza.getEstado(), nuevoEstado);
     }
 
@@ -62,6 +63,6 @@ public class PlazaService {
             throw new IllegalStateException("La plaza no existe o su estado ha cambiado");
         }
         return plazaRepository.findById(idPlaza)
-                .orElseThrow(() -> new IllegalArgumentException("No existe la plaza"));
+                .orElseThrow(() -> new ElementoNoEncontrado("No existe la plaza"));
     }
 }

@@ -1,7 +1,7 @@
 package es.safareyes.parkingapp.servicios;
 
-import es.safareyes.parkingapp.proyecciones.OcupacionActualView;
-import es.safareyes.parkingapp.proyecciones.RecaudacionDiariaView;
+import es.safareyes.parkingapp.dtos.OcupacionActualView;
+import es.safareyes.parkingapp.dtos.RecaudacionDiariaView;
 import es.safareyes.parkingapp.repositorios.ITicketRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;

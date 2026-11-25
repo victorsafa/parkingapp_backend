@@ -1,5 +1,7 @@
 package es.safareyes.parkingapp.servicios;
 
+import es.safareyes.parkingapp.excepciones.ElementoNoEncontrado;
+import es.safareyes.parkingapp.excepciones.RelacionNoEncontrada;
 import es.safareyes.parkingapp.modelos.EstadoTicket;
 import es.safareyes.parkingapp.modelos.Promocion;
 import es.safareyes.parkingapp.modelos.Ticket;
@@ -38,9 +40,9 @@ public class PromocionService {
     @Transactional
     public Promocion asociarATicket(Long idPromocion, Long idTicket) {
         Promocion promocion = promocionRepository.findById(idPromocion)
-                .orElseThrow(() -> new IllegalArgumentException("No existe la promoción"));
+                .orElseThrow(() -> new RelacionNoEncontrada("No existe la promoción"));
         Ticket ticket = ticketRepository.findDetalleById(idTicket)
-                .orElseThrow(() -> new IllegalArgumentException("No existe el ticket"));
+                .orElseThrow(() -> new ElementoNoEncontrado("No existe el ticket"));
         if (!Boolean.TRUE.equals(promocion.getActiva())) {
             throw new IllegalStateException("La promoción no está activa");
         }

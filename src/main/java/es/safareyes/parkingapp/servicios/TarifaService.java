@@ -1,5 +1,6 @@
 package es.safareyes.parkingapp.servicios;
 
+import es.safareyes.parkingapp.excepciones.ElementoNoEncontrado;
 import es.safareyes.parkingapp.modelos.Tarifa;
 import es.safareyes.parkingapp.repositorios.ITarifaRepository;
 import lombok.RequiredArgsConstructor;
@@ -20,7 +21,7 @@ public class TarifaService {
             throw new IllegalArgumentException("La fecha es obligatoria");
         }
         return tarifaRepository.findFirstByFechaAplicaLessThanEqualOrderByFechaAplicaDesc(fecha)
-                .orElseThrow(() -> new IllegalStateException("No hay una tarifa vigente para la fecha indicada"));
+                .orElseThrow(() -> new ElementoNoEncontrado("No hay una tarifa vigente para la fecha indicada"));
     }
 
     @Transactional

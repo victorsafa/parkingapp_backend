@@ -1,5 +1,11 @@
 package es.safareyes.parkingapp.servicios;
 
+import es.safareyes.parkingapp.conversores.TicketMapper;
+import es.safareyes.parkingapp.dtos.CrearEntradaDTO;
+import es.safareyes.parkingapp.dtos.ImporteTicketDTO;
+import es.safareyes.parkingapp.dtos.PagarTicketDTO;
+import es.safareyes.parkingapp.dtos.TicketDTO;
+import es.safareyes.parkingapp.excepciones.ElementoNoEncontrado;
 import es.safareyes.parkingapp.modelos.Abonado;
 import es.safareyes.parkingapp.modelos.EstadoPlaza;
 import es.safareyes.parkingapp.modelos.EstadoTicket;
@@ -10,6 +16,7 @@ import es.safareyes.parkingapp.modelos.Ticket;
 import es.safareyes.parkingapp.modelos.TipoPlaza;
 import es.safareyes.parkingapp.repositorios.ITicketRepository;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
@@ -30,6 +37,40 @@ public class TicketService {
     private final PlazaService plazaService;
     private final TarifaService tarifaService;
     private final AbonadoService abonadoService;
+    private TicketMapper ticketMapper;
+
+    @Autowired
+    public TicketService(ITicketRepository ticketRepository, PlazaService plazaService,
+                         TarifaService tarifaService, AbonadoService abonadoService, TicketMapper ticketMapper) {
+        this(ticketRepository, plazaService, tarifaService, abonadoService);
+        this.ticketMapper = ticketMapper;
+    }
+
+    public Page<TicketDTO> listarTicketsDto(Pageable pageable) {
+        return listarTickets(pageable).map(ticketMapper::toDto);
+    }
+
+    public TicketDTO obtenerDetalleDto(Long idTicket) {
+        return ticketMapper.toDto(obtenerDetalle(idTicket));
+    }
+
+    @Transactional
+    public TicketDTO crearEntrada(CrearEntradaDTO dto) {
+        return ticketMapper.toDto(crearEntrada(dto.matricula(), dto.tipo()));
+    }
+
+    public ImporteTicketDTO consultarImporteActual(String matricula) {
+        Ticket ticket = buscarActivoPorMatricula(matricula)
+                .orElseThrow(() -> new ElementoNoEncontrado("No hay un ticket activo para esa matrícula"));
+        return ticketMapper.toImporteDto(ticket, consultarImporteActual(ticket.getIdTicket()));
+    }
+
+    @Transactional
+    public TicketDTO pagarTicket(PagarTicketDTO dto) {
+        Ticket ticket = buscarActivoPorMatricula(dto.matricula())
+                .orElseThrow(() -> new ElementoNoEncontrado("No hay un ticket activo para esa matrícula"));
+        return ticketMapper.toDto(pagarTicket(ticket.getIdTicket()));
+    }
 
     public Optional<Ticket> buscarActivoPorMatricula(String matricula) {
         return ticketRepository.findByMatriculaAndEstado(matricula, EstadoTicket.ACTIVO);
@@ -72,7 +113,7 @@ public class TicketService {
 
     public Ticket obtenerDetalle(Long idTicket) {
         return ticketRepository.findDetalleById(idTicket)
-                .orElseThrow(() -> new IllegalArgumentException("No existe el ticket"));
+                .orElseThrow(() -> new ElementoNoEncontrado("No existe el ticket"));
     }
 
     public BigDecimal consultarImporteActual(Long idTicket) {
