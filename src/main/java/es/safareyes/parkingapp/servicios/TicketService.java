@@ -20,6 +20,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -27,6 +28,7 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.Duration;
 import java.time.LocalDateTime;
+import java.util.Locale;
 import java.util.Optional;
 
 @Service
@@ -49,8 +51,33 @@ public class TicketService {
         this.ticketMapper = ticketMapper;
     }
 
-    public Page<TicketDTO> listarTicketsDto(Pageable pageable) {
-        return listarTickets(pageable).map(ticketMapper::toDto);
+    public Page<TicketDTO> listarTicketsDto(EstadoTicket estado, String matricula, LocalDateTime desde,
+                                            LocalDateTime hasta, Integer planta, Pageable pagina) {
+        if (desde != null && hasta != null && desde.isAfter(hasta)) {
+            throw new IllegalArgumentException("El intervalo de fechas no es válido");
+        }
+        if (pagina.getOffset() > Integer.MAX_VALUE) {
+            throw new IllegalArgumentException("La página solicitada es demasiado alta para ese tamaño");
+        }
+
+        Specification<Ticket> filtros = Specification.unrestricted();
+        if (estado != null) {
+            filtros = filtros.and((ticket, consulta, cb) -> cb.equal(ticket.get("estado"), estado));
+        }
+        if (matricula != null) {
+            String matriculaMinusculas = matricula.toLowerCase(Locale.ROOT);
+            filtros = filtros.and((ticket, consulta, cb) -> cb.equal(cb.lower(ticket.get("matricula")), matriculaMinusculas));
+        }
+        if (desde != null) {
+            filtros = filtros.and((ticket, consulta, cb) -> cb.greaterThanOrEqualTo(ticket.get("horaEntrada"), desde));
+        }
+        if (hasta != null) {
+            filtros = filtros.and((ticket, consulta, cb) -> cb.lessThanOrEqualTo(ticket.get("horaEntrada"), hasta));
+        }
+        if (planta != null) {
+            filtros = filtros.and((ticket, consulta, cb) -> cb.equal(ticket.get("plaza").get("planta"), planta));
+        }
+        return ticketRepository.findAll(filtros, pagina).map(ticketMapper::toDto);
     }
 
     public TicketDTO obtenerDetalleDto(Long idTicket) {
@@ -108,10 +135,6 @@ public class TicketService {
                 .descuento(0)
                 .build();
         return ticketRepository.save(ticket);
-    }
-
-    public Page<Ticket> listarTickets(Pageable pageable) {
-        return ticketRepository.findAllByOrderByHoraEntradaDesc(pageable);
     }
 
     public Ticket obtenerDetalle(Long idTicket) {

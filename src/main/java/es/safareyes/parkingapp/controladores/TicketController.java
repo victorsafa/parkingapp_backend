@@ -7,6 +7,7 @@ import es.safareyes.parkingapp.dtos.ImporteTicketDTO;
 import es.safareyes.parkingapp.dtos.PagarTicketDTO;
 import es.safareyes.parkingapp.dtos.PromocionDTO;
 import es.safareyes.parkingapp.dtos.TicketDTO;
+import es.safareyes.parkingapp.modelos.EstadoTicket;
 import es.safareyes.parkingapp.servicios.PromocionService;
 import es.safareyes.parkingapp.servicios.TicketService;
 import jakarta.validation.Valid;
@@ -18,8 +19,12 @@ import jakarta.validation.constraints.Size;
 import lombok.AllArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
+import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
+
+import java.time.LocalDateTime;
 
 @RestController
 @RequestMapping("/api/v1/tickets")
@@ -54,9 +59,16 @@ public class TicketController {
 
     @GetMapping
     public Page<TicketDTO> listarTickets(
+            @RequestParam(required = false) EstadoTicket estado,
+            @RequestParam(required = false) String matricula,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) LocalDateTime desde,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) LocalDateTime hasta,
+            @RequestParam(required = false) @Min(value = -3, message = "La planta debe ser -1, -2 o -3")
+            @Max(value = -1, message = "La planta debe ser -1, -2 o -3") Integer planta,
             @RequestParam(defaultValue = "0") @Min(value = 0, message = "La página no puede ser negativa") int page,
             @RequestParam(defaultValue = "20") @Min(value = 1, message = "El tamaño mínimo es 1") @Max(value = 100, message = "El tamaño máximo es 100") int size) {
-        return ticketService.listarTicketsDto(PageRequest.of(page, size));
+        PageRequest pagina = PageRequest.of(page, size, Sort.Direction.DESC, "horaEntrada", "idTicket");
+        return ticketService.listarTicketsDto(estado, matricula, desde, hasta, planta, pagina);
     }
 
     @GetMapping("/{id}")

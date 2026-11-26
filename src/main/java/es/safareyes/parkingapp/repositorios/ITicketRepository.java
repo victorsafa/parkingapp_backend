@@ -8,6 +8,7 @@ import es.safareyes.parkingapp.dtos.RecaudacionDiariaView;
 import jakarta.persistence.LockModeType;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.domain.Specification;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
@@ -49,6 +50,10 @@ public interface ITicketRepository
     Page<Ticket> findAllByOrderByHoraEntradaDesc(
             Pageable pageable
     );
+
+    @Override
+    @EntityGraph(attributePaths = {"plaza", "tarifa", "abonado", "promociones"})
+    Page<Ticket> findAll(Specification<Ticket> filtros, Pageable pagina);
 
     Optional<Ticket> findByIdTicket(
             Long idTicket
