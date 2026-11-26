@@ -12,6 +12,9 @@ import es.safareyes.parkingapp.modelos.TipoPlaza;
 import es.safareyes.parkingapp.repositorios.ITicketRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.mockito.InOrder;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
@@ -54,6 +57,7 @@ class TicketServiceTests {
                 .plaza(plaza)
                 .build();
         when(ticketRepository.findDetalleById(1L)).thenReturn(Optional.of(ticket));
+        when(ticketRepository.findByIdParaActualizar(1L)).thenReturn(Optional.of(ticket));
         when(ticketRepository.save(any(Ticket.class))).thenAnswer(invocation -> invocation.getArgument(0));
     }
 
@@ -107,25 +111,23 @@ class TicketServiceTests {
     }
 
     @Test
-    void importeCuentaMinutosIniciadosYRestaCortesia() {
-        assertEquals(new BigDecimal("5.50"), ticketService.consultarImporteActual(1L));
+    void importeCuentaTodosLosMinutosAlSuperarLaCortesia() {
+        assertEquals(new BigDecimal("6.00"), ticketService.consultarImporteActual(1L));
         assertNull(ticket.getImporte());
         assertNull(ticket.getHoraSalida());
         verify(ticketRepository, never()).save(any());
     }
 
-    @Test
-    void importeDentroDeCortesiaEsCero() {
-        ticket.setHoraEntrada(LocalDateTime.now().minusSeconds(90));
-
-        assertEquals(new BigDecimal("0.00"), ticketService.consultarImporteActual(1L));
+    @ParameterizedTest
+    @CsvSource({"250, 0.00", "300, 0.00", "301, 0.60", "3600, 6.00"})
+    void importeRespetaLaCortesiaYRedondeaLosMinutos(long segundos, String esperado) {
+        assertEquals(new BigDecimal(esperado), consultarImporteTras(segundos));
     }
 
-    @Test
-    void importeRespetaTopeMaximo() {
-        ticket.setHoraEntrada(LocalDateTime.now().minusDays(1));
-
-        assertEquals(new BigDecimal("20.00"), ticketService.consultarImporteActual(1L));
+    @ParameterizedTest
+    @CsvSource({"300, 20.00", "1440, 20.00", "1441, 20.10", "2880, 40.00", "2881, 40.10", "3180, 60.00"})
+    void importeRespetaElTopePorBloquesDe24Horas(int minutos, String esperado) {
+        assertEquals(new BigDecimal(esperado), consultarImporteTras(minutos * 60L));
     }
 
     @Test
@@ -133,7 +135,21 @@ class TicketServiceTests {
         ticket.getPromociones().add(Promocion.builder().activa(true).minDescuento(10).build());
         ticket.getPromociones().add(Promocion.builder().activa(false).minDescuento(100).build());
 
-        assertEquals(new BigDecimal("4.50"), ticketService.consultarImporteActual(1L));
+        assertEquals(new BigDecimal("5.00"), ticketService.consultarImporteActual(1L));
+    }
+
+    @Test
+    void cortesiaSeCompruebaConLaEstanciaAntesDelDescuento() {
+        ticket.getPromociones().add(Promocion.builder().activa(true).minDescuento(5).build());
+
+        assertEquals(new BigDecimal("0.10"), consultarImporteTras(301));
+    }
+
+    @Test
+    void descuentoPuedeCubrirLosMinutosDelUltimoBloque() {
+        ticket.getPromociones().add(Promocion.builder().activa(true).minDescuento(1).build());
+
+        assertEquals(new BigDecimal("20.00"), consultarImporteTras(1441 * 60L));
     }
 
     @Test
@@ -147,7 +163,14 @@ class TicketServiceTests {
     void importeSeRedondeaACentimos() {
         tarifa.setPrecioPorMinuto(new BigDecimal("0.0123"));
 
-        assertEquals(new BigDecimal("0.68"), ticketService.consultarImporteActual(1L));
+        assertEquals(new BigDecimal("0.74"), ticketService.consultarImporteActual(1L));
+    }
+
+    @Test
+    void redondeaUnaSolaVezTrasSumarLosBloques() {
+        tarifa.setPrecioPorMinuto(new BigDecimal("0.0101"));
+
+        assertEquals(new BigDecimal("29.09"), consultarImporteTras(2880 * 60L));
     }
 
     @Test
@@ -168,10 +191,32 @@ class TicketServiceTests {
         assertNotNull(pagado.getHoraSalida());
         assertEquals(60, pagado.getMinutos());
         assertEquals(10, pagado.getDescuento());
-        assertEquals(new BigDecimal("4.50"), pagado.getImporte());
+        assertEquals(new BigDecimal("5.00"), pagado.getImporte());
         assertEquals(new BigDecimal("1.00"), pagado.getImporteDes());
         verify(plazaService).cambiarEstado(1L, EstadoPlaza.OCUPADA, EstadoPlaza.LIBRE);
         verify(ticketRepository).save(ticket);
+    }
+
+    @Test
+    void pagoRecargaLasPromocionesTrasLiberarLaPlaza() {
+        Promocion promocion = Promocion.builder().activa(true).minDescuento(10).build();
+        ticket.getPromociones().add(promocion);
+        when(plazaService.cambiarEstado(1L, EstadoPlaza.OCUPADA, EstadoPlaza.LIBRE)).thenAnswer(invocation -> {
+            promocion.setActiva(false);
+            return plaza;
+        });
+
+        Ticket pagado = ticketService.pagarTicket(1L);
+
+        assertEquals(0, pagado.getDescuento());
+        assertEquals(new BigDecimal("6.00"), pagado.getImporte());
+        assertEquals(new BigDecimal("0.00"), pagado.getImporteDes());
+        assertEquals(1, pagado.getPromociones().size());
+        assertFalse(pagado.getPromociones().getFirst().getActiva());
+        InOrder orden = inOrder(ticketRepository, plazaService);
+        orden.verify(ticketRepository).findByIdParaActualizar(1L);
+        orden.verify(plazaService).cambiarEstado(1L, EstadoPlaza.OCUPADA, EstadoPlaza.LIBRE);
+        orden.verify(ticketRepository).findDetalleById(1L);
     }
 
     @Test
@@ -184,6 +229,8 @@ class TicketServiceTests {
 
         assertEquals(new BigDecimal("0.00"), pagado.getImporte());
         assertEquals(EstadoTicket.PAGADO, pagado.getEstado());
+        assertNotNull(pagado.getHoraSalida());
+        assertEquals(60, pagado.getMinutos());
         assertSame(abonado, pagado.getAbonado());
         verify(plazaService).cambiarEstado(1L, EstadoPlaza.OCUPADA, EstadoPlaza.LIBRE);
     }
@@ -194,7 +241,7 @@ class TicketServiceTests {
         when(abonadoService.buscarVigentePorMatricula(eq("1234ABC"), any())).thenReturn(Optional.empty());
         when(plazaService.cambiarEstado(1L, EstadoPlaza.OCUPADA, EstadoPlaza.LIBRE)).thenReturn(plaza);
 
-        assertEquals(new BigDecimal("5.50"), ticketService.pagarTicket(1L).getImporte());
+        assertEquals(new BigDecimal("6.00"), ticketService.pagarTicket(1L).getImporte());
     }
 
     @Test
@@ -227,7 +274,7 @@ class TicketServiceTests {
         ticket.getPromociones().add(Promocion.builder().activa(true).minDescuento(60).build());
         ticket.getPromociones().add(Promocion.builder().activa(true).minDescuento(120).build());
 
-        assertEquals(new BigDecimal("11.50"), ticketService.consultarImporteActual(1L));
+        assertEquals(new BigDecimal("12.00"), ticketService.consultarImporteActual(1L));
         assertNull(ticket.getImporte());
         assertNull(ticket.getHoraSalida());
         verify(ticketRepository, never()).save(any());
@@ -239,7 +286,7 @@ class TicketServiceTests {
         ticket.getPromociones().add(Promocion.builder().activa(true).minDescuento(120).build());
         ticket.getPromociones().add(Promocion.builder().activa(true).minDescuento(120).build());
 
-        assertEquals(new BigDecimal("11.50"), ticketService.consultarImporteActual(1L));
+        assertEquals(new BigDecimal("12.00"), ticketService.consultarImporteActual(1L));
         assertEquals(2, ticket.getPromociones().size());
         assertEquals(120, ticket.getPromociones().getFirst().getMinDescuento());
         verify(ticketRepository, never()).save(any());
@@ -255,8 +302,8 @@ class TicketServiceTests {
         Ticket pagado = ticketService.pagarTicket(1L);
 
         assertEquals(180, pagado.getDescuento());
-        assertEquals(new BigDecimal("11.50"), pagado.getImporte());
-        assertEquals(new BigDecimal("8.50"), pagado.getImporteDes());
+        assertEquals(new BigDecimal("12.00"), pagado.getImporte());
+        assertEquals(new BigDecimal("8.00"), pagado.getImporteDes());
         assertEquals(2, pagado.getPromociones().size());
         verify(ticketRepository).save(ticket);
     }
@@ -267,7 +314,7 @@ class TicketServiceTests {
         ticket.getPromociones().add(Promocion.builder().activa(true).minDescuento(Integer.MAX_VALUE).build());
         ticket.getPromociones().add(Promocion.builder().activa(true).minDescuento(Integer.MAX_VALUE).build());
 
-        assertEquals(new BigDecimal("11.50"), ticketService.consultarImporteActual(1L));
+        assertEquals(new BigDecimal("12.00"), ticketService.consultarImporteActual(1L));
     }
 
     @Test
@@ -281,5 +328,14 @@ class TicketServiceTests {
 
         assertNull(ticket.getImporte());
         verify(ticketRepository, never()).save(any());
+    }
+
+    private BigDecimal consultarImporteTras(long segundos) {
+        LocalDateTime ahora = LocalDateTime.of(2026, 11, 26, 12, 0);
+        ticket.setHoraEntrada(ahora.minusSeconds(segundos));
+        try (var reloj = mockStatic(LocalDateTime.class, CALLS_REAL_METHODS)) {
+            reloj.when(LocalDateTime::now).thenReturn(ahora);
+            return ticketService.consultarImporteActual(1L);
+        }
     }
 }

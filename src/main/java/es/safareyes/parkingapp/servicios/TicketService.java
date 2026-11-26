@@ -34,6 +34,8 @@ import java.util.Optional;
 @Transactional(readOnly = true)
 public class TicketService {
 
+    private static final int MINUTOS_POR_BLOQUE = 24 * 60;
+
     private final ITicketRepository ticketRepository;
     private final PlazaService plazaService;
     private final TarifaService tarifaService;
@@ -68,9 +70,9 @@ public class TicketService {
 
     @Transactional
     public TicketDTO pagarTicket(PagarTicketDTO dto) {
-        Ticket ticket = buscarActivoPorMatricula(dto.matricula())
+        Ticket ticket = ticketRepository.findByMatriculaAndEstadoParaActualizar(dto.matricula(), EstadoTicket.ACTIVO)
                 .orElseThrow(() -> new ElementoNoEncontrado("No hay un ticket activo para esa matrícula"));
-        return ticketMapper.toDto(pagarTicket(ticket.getIdTicket()));
+        return ticketMapper.toDto(pagar(ticket));
     }
 
     public Optional<Ticket> buscarActivoPorMatricula(String matricula) {
@@ -132,12 +134,21 @@ public class TicketService {
 
     @Transactional
     public Ticket pagarTicket(Long idTicket) {
-        Ticket ticket = obtenerDetalle(idTicket);
-        if (ticket.getEstado() != EstadoTicket.ACTIVO) {
+        Ticket ticket = ticketRepository.findByIdParaActualizar(idTicket)
+                .orElseThrow(() -> new ElementoNoEncontrado("No existe el ticket"));
+        return pagar(ticket);
+    }
+
+    private Ticket pagar(Ticket ticketBloqueado) {
+        if (ticketBloqueado.getEstado() != EstadoTicket.ACTIVO) {
             throw new IllegalStateException("El ticket ya está pagado");
         }
         LocalDateTime salida = LocalDateTime.now();
-        int minutos = calcularMinutos(ticket.getHoraEntrada(), salida);
+        int minutos = calcularMinutos(ticketBloqueado.getHoraEntrada(), salida);
+        Plaza plaza = plazaService.cambiarEstado(
+                ticketBloqueado.getPlaza().getIdPlaza(), EstadoPlaza.OCUPADA, EstadoPlaza.LIBRE);
+
+        Ticket ticket = obtenerDetalle(ticketBloqueado.getIdTicket());
         int descuento = calcularDescuento(ticket);
         BigDecimal importeSinDescuento = calcularImporte(ticket.getTarifa(), minutos, 0);
         BigDecimal importeFinal = calcularImporte(ticket.getTarifa(), minutos, descuento);
@@ -147,8 +158,6 @@ public class TicketService {
             importeFinal = BigDecimal.ZERO.setScale(2);
         }
 
-        Plaza plaza = plazaService.cambiarEstado(
-                ticket.getPlaza().getIdPlaza(), EstadoPlaza.OCUPADA, EstadoPlaza.LIBRE);
         ticket.setPlaza(plaza);
         ticket.setHoraSalida(salida);
         ticket.setMinutos(minutos);
@@ -188,8 +197,17 @@ public class TicketService {
     }
 
     private BigDecimal calcularImporte(Tarifa tarifa, int minutos, int descuento) {
-        long minutosCobrados = Math.max(0L, (long) minutos - tarifa.getMinCortesia() - descuento);
-        BigDecimal importe = tarifa.getPrecioPorMinuto().multiply(BigDecimal.valueOf(minutosCobrados));
-        return importe.min(tarifa.getTopeMaximo()).setScale(2, RoundingMode.HALF_UP);
+        if (minutos <= tarifa.getMinCortesia()) {
+            return BigDecimal.ZERO.setScale(2);
+        }
+        int minutosCobrados = Math.max(0, minutos - descuento);
+        int bloquesCompletos = minutosCobrados / MINUTOS_POR_BLOQUE;
+        int minutosUltimoBloque = minutosCobrados % MINUTOS_POR_BLOQUE;
+        BigDecimal precioPorMinuto = tarifa.getPrecioPorMinuto();
+        BigDecimal tope = tarifa.getTopeMaximo();
+        BigDecimal importeBloquesCompletos = precioPorMinuto.multiply(BigDecimal.valueOf(MINUTOS_POR_BLOQUE))
+                .min(tope).multiply(BigDecimal.valueOf(bloquesCompletos));
+        BigDecimal importeUltimoBloque = precioPorMinuto.multiply(BigDecimal.valueOf(minutosUltimoBloque)).min(tope);
+        return importeBloquesCompletos.add(importeUltimoBloque).setScale(2, RoundingMode.HALF_UP);
     }
 }

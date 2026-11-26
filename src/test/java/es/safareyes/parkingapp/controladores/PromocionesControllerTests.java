@@ -73,12 +73,7 @@ class PromocionesControllerTests {
 
     @BeforeEach
     void prepararTicket() {
-        int numero = 9950;
-        while (plazas.existsByNumeroAndPlanta(numero, -1)) {
-            numero++;
-        }
-        Plaza plaza = plazas.saveAndFlush(Plaza.builder().numero(numero).planta(-1)
-                .tipo(TipoPlaza.NORMAL).estado(EstadoPlaza.OCUPADA).build());
+        Plaza plaza = crearPlazaOcupada(9950);
         Tarifa tarifa = tarifas.saveAndFlush(Tarifa.builder().precioPorMinuto(new BigDecimal("0.1000"))
                 .minCortesia(5).topeMaximo(new BigDecimal("100.00")).fechaAplica(LocalDate.now()).build());
         ticket = tickets.saveAndFlush(Ticket.builder().matricula("9950PRM")
@@ -140,7 +135,8 @@ class PromocionesControllerTests {
 
     @Test
     void acepta60Mas120YLosUsaAlConsultarYPagar() throws Exception {
-        aplicar(crearPromocion(60, true)).andExpect(status().isOk());
+        Promocion primera = crearPromocion(60, true);
+        aplicar(primera).andExpect(status().isOk());
         aplicar(crearPromocion(120, true)).andExpect(status().isOk());
 
         Ticket guardado = recargarTicket();
@@ -148,7 +144,7 @@ class PromocionesControllerTests {
         assertEquals(2, guardado.getPromociones().size());
         mvc.perform(get("/api/v1/tickets/9950PRM/importe"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.importe").value(11.50));
+                .andExpect(jsonPath("$.importe").value(12.00));
         assertNull(guardado.getHoraSalida());
         assertNull(guardado.getImporte());
         mvc.perform(post("/api/v1/tickets/pagar").contentType(MediaType.APPLICATION_JSON)
@@ -156,10 +152,20 @@ class PromocionesControllerTests {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.estado").value("PAGADO"))
                 .andExpect(jsonPath("$.descuento").value(180))
-                .andExpect(jsonPath("$.importe").value(11.50))
+                .andExpect(jsonPath("$.importe").value(12.00))
                 .andExpect(jsonPath("$.importeDes").value(18.00));
 
-        assertEquals(2, recargarTicket().getPromociones().size());
+        Promocion desactivada = promociones.findById(primera.getIdPromocion()).orElseThrow();
+        desactivada.setActiva(false);
+        promociones.saveAndFlush(desactivada);
+        entityManager.clear();
+
+        mvc.perform(get("/api/v1/tickets/{id}", ticket.getIdTicket()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.descuento").value(180))
+                .andExpect(jsonPath("$.importe").value(12.00))
+                .andExpect(jsonPath("$.importeDes").value(18.00))
+                .andExpect(jsonPath("$.promociones.length()").value(2));
     }
 
     @Test
@@ -175,14 +181,19 @@ class PromocionesControllerTests {
         assertEquals(120, guardado.getDescuento());
         assertEquals(1, guardado.getPromociones().size());
         assertEquals(anterior.getIdPromocion(), guardado.getPromociones().getFirst().getIdPromocion());
+        assertEquals(EstadoTicket.ACTIVO, guardado.getEstado());
+        assertNull(guardado.getImporteDes());
         assertNull(promociones.findById(nueva.getIdPromocion()).orElseThrow().getTicket());
     }
 
     @Test
-    void promocionIndividualDe181MinutosDevuelve422() throws Exception {
-        aplicar(crearPromocion(181, true)).andExpect(status().is(422));
+    void acumulaPromocionesPorDebajoDelLimite() throws Exception {
+        aplicar(crearPromocion(60, true)).andExpect(status().isOk());
+        aplicar(crearPromocion(119, true)).andExpect(status().isOk());
 
-        assertTrue(recargarTicket().getPromociones().isEmpty());
+        Ticket guardado = recargarTicket();
+        assertEquals(179, guardado.getDescuento());
+        assertEquals(2, guardado.getPromociones().size());
     }
 
     @Test
@@ -205,7 +216,7 @@ class PromocionesControllerTests {
         aplicar(promocion).andExpect(status().isOk());
         Ticket otro = tickets.saveAndFlush(Ticket.builder().matricula("9951PRM")
                 .horaEntrada(LocalDateTime.now()).estado(EstadoTicket.ACTIVO).descuento(0)
-                .plaza(ticket.getPlaza()).tarifa(ticket.getTarifa()).build());
+                .plaza(crearPlazaOcupada(9951)).tarifa(ticket.getTarifa()).build());
 
         mvc.perform(post("/api/v1/tickets/{id}/descuentos", otro.getIdTicket())
                         .contentType(MediaType.APPLICATION_JSON)
@@ -219,20 +230,31 @@ class PromocionesControllerTests {
 
     @Test
     void promocionDesactivadaNoDescuentaPeroConservaSuRegistro() throws Exception {
-        Promocion promocion = crearPromocion(60, true);
+        Promocion promocion = crearPromocion(120, true);
         aplicar(promocion).andExpect(status().isOk());
         promocion.setActiva(false);
         promociones.saveAndFlush(promocion);
 
         mvc.perform(get("/api/v1/tickets/9950PRM/importe"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.importe").value(29.50));
+                .andExpect(jsonPath("$.importe").value(30.00));
         assertEquals(1, recargarTicket().getPromociones().size());
-        aplicar(crearPromocion(180, true)).andExpect(status().isOk());
+        aplicar(crearPromocion(90, true)).andExpect(status().isOk());
+
+        mvc.perform(post("/api/v1/tickets/pagar").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"matricula\":\"9950PRM\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.descuento").value(90))
+                .andExpect(jsonPath("$.importe").value(21.00))
+                .andExpect(jsonPath("$.importeDes").value(9.00))
+                .andExpect(jsonPath("$.promociones.length()").value(2));
 
         Ticket guardado = recargarTicket();
-        assertEquals(180, guardado.getDescuento());
+        assertEquals(90, guardado.getDescuento());
         assertEquals(2, guardado.getPromociones().size());
+        Promocion historica = promociones.findById(promocion.getIdPromocion()).orElseThrow();
+        assertFalse(historica.getActiva());
+        assertEquals(guardado.getIdTicket(), historica.getTicket().getIdTicket());
     }
 
     @Test
@@ -245,6 +267,14 @@ class PromocionesControllerTests {
                 .andExpect(status().isNotFound());
 
         assertNull(promociones.findById(promocion.getIdPromocion()).orElseThrow().getTicket());
+    }
+
+    private Plaza crearPlazaOcupada(int numero) {
+        while (plazas.existsByNumeroAndPlanta(numero, -1)) {
+            numero++;
+        }
+        return plazas.saveAndFlush(Plaza.builder().numero(numero).planta(-1)
+                .tipo(TipoPlaza.NORMAL).estado(EstadoPlaza.OCUPADA).build());
     }
 
     private Promocion crearPromocion(int minutos, boolean activa) {

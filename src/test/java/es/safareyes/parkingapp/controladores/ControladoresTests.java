@@ -160,7 +160,9 @@ class ControladoresTests {
     @Test
     void entradaConsultaPromocionYPagoUsanServiciosReales() throws Exception {
         crearPlaza(EstadoPlaza.LIBRE);
-        crearTarifaActual();
+        LocalDate hoy = LocalDate.now();
+        Tarifa tarifaEntrada = tarifas.saveAndFlush(Tarifa.builder().precioPorMinuto(new BigDecimal("0.1000"))
+                .minCortesia(5).topeMaximo(new BigDecimal("20.00")).fechaAplica(hoy.minusDays(2)).build());
         Promocion promocion = promociones.saveAndFlush(Promocion.builder().nombre("Prueba HTTP")
                 .tipo(TipoPromocion.MANUAL).minDescuento(10).activa(true).build());
         String respuesta = mvc.perform(post("/api/v1/tickets/entrada").contentType(MediaType.APPLICATION_JSON)
@@ -168,26 +170,29 @@ class ControladoresTests {
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.estado").value("ACTIVO"))
                 .andExpect(jsonPath("$.plaza.estado").value("OCUPADA"))
+                .andExpect(jsonPath("$.tarifa.idTarifa").value(tarifaEntrada.getIdTarifa()))
                 .andExpect(jsonPath("$.promociones").isArray())
                 .andReturn().getResponse().getContentAsString();
         long id = objectMapper.readTree(respuesta).get("idTicket").asLong();
         var ticket = tickets.findById(id).orElseThrow();
-        ticket.setHoraEntrada(LocalDateTime.now().minusMinutes(30));
+        ticket.setHoraEntrada(LocalDateTime.now().minusMinutes(1500).plusSeconds(30));
         tickets.saveAndFlush(ticket);
         Long idPlaza = ticket.getPlaza().getIdPlaza();
+
+        mvc.perform(post("/api/v1/tarifas").contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"precioPorMinuto":0.50,"minCortesia":0,"topeMaximo":200.00,"fechaAplica":"%s"}
+                                """.formatted(hoy)))
+                .andExpect(status().isCreated());
+        mvc.perform(get("/api/v1/tarifas/vigente").param("fecha", hoy.toString()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.precioPorMinuto").value(0.50));
 
         mvc.perform(get("/api/v1/tickets/{id}", id))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.idTicket").value(id))
                 .andExpect(jsonPath("$.tarifa.tickets").doesNotExist())
                 .andExpect(jsonPath("$.abonado").doesNotExist());
-        mvc.perform(get("/api/v1/tickets/9900TST/importe"))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.idTicket").value(id))
-                .andExpect(jsonPath("$.importe").isNumber());
-        assertEquals(EstadoTicket.ACTIVO, tickets.findById(id).orElseThrow().getEstado());
-        assertNull(tickets.findById(id).orElseThrow().getHoraSalida());
-        assertNull(tickets.findById(id).orElseThrow().getImporte());
 
         mvc.perform(post("/api/v1/tickets/{id}/descuentos", id).contentType(MediaType.APPLICATION_JSON)
                         .content("{\"idPromocion\":" + promocion.getIdPromocion() + "}"))
@@ -196,17 +201,44 @@ class ControladoresTests {
                 .andExpect(jsonPath("$.ticket").doesNotExist());
         assertEquals(id, promociones.findById(promocion.getIdPromocion()).orElseThrow().getTicket().getIdTicket());
 
+        mvc.perform(get("/api/v1/tickets/9900TST/importe"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.idTicket").value(id))
+                .andExpect(jsonPath("$.importe").value(25.00));
+
+        entityManager.flush();
+        entityManager.clear();
+        var consultado = tickets.findDetalleById(id).orElseThrow();
+        assertEquals(EstadoTicket.ACTIVO, consultado.getEstado());
+        assertEquals(EstadoPlaza.OCUPADA, consultado.getPlaza().getEstado());
+        assertNull(consultado.getHoraSalida());
+        assertNull(consultado.getMinutos());
+        assertNull(consultado.getImporte());
+        assertNull(consultado.getImporteDes());
+        assertEquals(10, consultado.getDescuento());
+        assertEquals(1, consultado.getPromociones().size());
+        assertEquals(promocion.getIdPromocion(), consultado.getPromociones().getFirst().getIdPromocion());
+
         mvc.perform(post("/api/v1/tickets/pagar").contentType(MediaType.APPLICATION_JSON)
                         .content("{\"matricula\":\"9900TST\"}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.estado").value("PAGADO"))
                 .andExpect(jsonPath("$.horaSalida").isNotEmpty())
+                .andExpect(jsonPath("$.minutos").value(1500))
                 .andExpect(jsonPath("$.descuento").value(10))
+                .andExpect(jsonPath("$.importe").value(25.00))
+                .andExpect(jsonPath("$.importeDes").value(1.00))
+                .andExpect(jsonPath("$.tarifa.idTarifa").value(tarifaEntrada.getIdTarifa()))
                 .andExpect(jsonPath("$.plaza.estado").value("LIBRE"));
 
         entityManager.flush();
         entityManager.clear();
-        assertEquals(EstadoTicket.PAGADO, tickets.findById(id).orElseThrow().getEstado());
+        var pagado = tickets.findById(id).orElseThrow();
+        assertEquals(EstadoTicket.PAGADO, pagado.getEstado());
+        assertNotNull(pagado.getHoraSalida());
+        assertEquals(1500, pagado.getMinutos());
+        assertEquals(new BigDecimal("25.00"), pagado.getImporte());
+        assertEquals(new BigDecimal("1.00"), pagado.getImporteDes());
         assertEquals(EstadoPlaza.LIBRE, plazas.findById(idPlaza).orElseThrow().getEstado());
     }
 

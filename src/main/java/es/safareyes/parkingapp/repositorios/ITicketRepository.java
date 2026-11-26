@@ -29,6 +29,13 @@ public interface ITicketRepository
     @Query("SELECT t FROM Ticket t WHERE t.idTicket = :id")
     Optional<Ticket> findByIdParaActualizar(@Param("id") Long id);
 
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT t FROM Ticket t WHERE t.matricula = :matricula AND t.estado = :estado")
+    Optional<Ticket> findByMatriculaAndEstadoParaActualizar(
+            @Param("matricula") String matricula,
+            @Param("estado") EstadoTicket estado
+    );
+
     Optional<Ticket> findByMatriculaAndEstado(
             String matricula,
             EstadoTicket estado
