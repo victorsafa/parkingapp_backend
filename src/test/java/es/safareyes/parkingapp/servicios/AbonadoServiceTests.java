@@ -2,6 +2,7 @@ package es.safareyes.parkingapp.servicios;
 
 import es.safareyes.parkingapp.modelos.Abonado;
 import es.safareyes.parkingapp.repositorios.IAbonadoRepository;
+import es.safareyes.parkingapp.repositorios.IUsuarioRepository;
 import org.junit.jupiter.api.Test;
 
 import java.time.LocalDate;
@@ -13,7 +14,7 @@ import static org.mockito.Mockito.*;
 class AbonadoServiceTests {
 
     private final IAbonadoRepository repository = mock(IAbonadoRepository.class);
-    private final AbonadoService service = new AbonadoService(repository);
+    private final AbonadoService service = new AbonadoService(repository, mock(IUsuarioRepository.class));
 
     @Test
     void vigenciaIncluyeAmbosExtremosYExcluyeFechasFueraDelIntervalo() {
@@ -32,7 +33,7 @@ class AbonadoServiceTests {
         Abonado abonado = Abonado.builder()
                 .nombre("Prueba")
                 .email("prueba@example.com")
-                .matricula("1234ABC")
+                .matricula("1234BCD")
                 .fechaIni(LocalDate.of(2026, 11, 30))
                 .fechaFin(LocalDate.of(2026, 11, 1))
                 .build();

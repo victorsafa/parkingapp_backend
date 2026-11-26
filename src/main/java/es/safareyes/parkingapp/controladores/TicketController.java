@@ -10,12 +10,11 @@ import es.safareyes.parkingapp.dtos.TicketDTO;
 import es.safareyes.parkingapp.modelos.EstadoTicket;
 import es.safareyes.parkingapp.servicios.PromocionService;
 import es.safareyes.parkingapp.servicios.TicketService;
+import es.safareyes.parkingapp.validaciones.MatriculaValida;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
-import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Positive;
-import jakarta.validation.constraints.Size;
 import lombok.AllArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -42,7 +41,7 @@ public class TicketController {
     }
 
     @GetMapping("/{matricula}/importe")
-    public ImporteTicketDTO consultarImporte(@PathVariable @NotBlank(message = "La matrícula es obligatoria") @Size(max = 7, message = "La matrícula admite hasta 7 caracteres") String matricula) {
+    public ImporteTicketDTO consultarImporte(@PathVariable @MatriculaValida String matricula) {
         return ticketService.consultarImporteActual(matricula);
     }
 
@@ -60,7 +59,7 @@ public class TicketController {
     @GetMapping
     public Page<TicketDTO> listarTickets(
             @RequestParam(required = false) EstadoTicket estado,
-            @RequestParam(required = false) String matricula,
+            @RequestParam(required = false) @MatriculaValida String matricula,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) LocalDateTime desde,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) LocalDateTime hasta,
             @RequestParam(required = false) @Min(value = -3, message = "La planta debe ser -1, -2 o -3")

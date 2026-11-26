@@ -1,7 +1,10 @@
 package es.safareyes.parkingapp.servicios;
 
+import es.safareyes.parkingapp.excepciones.RelacionNoEncontrada;
 import es.safareyes.parkingapp.modelos.Abonado;
 import es.safareyes.parkingapp.repositorios.IAbonadoRepository;
+import es.safareyes.parkingapp.repositorios.IUsuarioRepository;
+import es.safareyes.parkingapp.validaciones.ValidadorMatricula;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -15,6 +18,7 @@ import java.util.Optional;
 public class AbonadoService {
 
     private final IAbonadoRepository abonadoRepository;
+    private final IUsuarioRepository usuarioRepository;
 
     public Optional<Abonado> buscarPorMatricula(String matricula) {
         return abonadoRepository.findByMatricula(matricula);
@@ -41,22 +45,31 @@ public class AbonadoService {
 
     @Transactional
     public Abonado crearAbonado(Abonado abonado) {
+        return crearAbonado(abonado, null);
+    }
+
+    @Transactional
+    public Abonado crearAbonado(Abonado abonado, Long idUsuario) {
         if (abonado == null || abonado.getIdAbonado() != null) {
             throw new IllegalArgumentException("Debe indicarse un abonado nuevo sin identificador");
         }
         if (abonado.getNombre() == null || abonado.getNombre().isBlank()
                 || abonado.getEmail() == null || abonado.getEmail().isBlank()
-                || abonado.getMatricula() == null || abonado.getMatricula().isBlank()
-                || abonado.getMatricula().length() > 7
                 || abonado.getFechaIni() == null || abonado.getFechaFin() == null) {
-            throw new IllegalArgumentException("Los datos del abonado son obligatorios y la matrícula admite hasta 7 caracteres");
+            throw new IllegalArgumentException("Los datos del abonado son obligatorios");
         }
         if (abonado.getFechaFin().isBefore(abonado.getFechaIni())) {
             throw new IllegalArgumentException("La fecha final no puede ser anterior a la inicial");
         }
-        if (abonadoRepository.existsByMatricula(abonado.getMatricula())) {
+        String matriculaNormalizada = ValidadorMatricula.normalizar(abonado.getMatricula());
+        if (abonadoRepository.existsByMatricula(matriculaNormalizada)) {
             throw new IllegalStateException("Ya existe un abonado con esa matrícula");
         }
+        if (idUsuario != null) {
+            abonado.setUsuario(usuarioRepository.findById(idUsuario)
+                    .orElseThrow(() -> new RelacionNoEncontrada("No existe el usuario indicado")));
+        }
+        abonado.setMatricula(matriculaNormalizada);
         return abonadoRepository.save(abonado);
     }
 }

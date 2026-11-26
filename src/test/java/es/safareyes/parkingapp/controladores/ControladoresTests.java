@@ -299,19 +299,22 @@ class ControladoresTests {
                 .andExpect(jsonPath("$.tickets").doesNotExist());
 
         assertTrue(abonados.existsByMatricula("9902TST"));
+        assertNull(abonados.findByMatricula("9902TST").orElseThrow().getUsuario());
         mvc.perform(post("/api/v1/abonados").contentType(MediaType.APPLICATION_JSON).content(alta))
                 .andExpect(status().isConflict());
     }
 
     @Test
-    void noIgnoraLaAsociacionDeUsuarioPendiente() throws Exception {
+    void usuarioInexistenteDevuelve404SinCrearAbonado() throws Exception {
+        long cantidad = abonados.count();
         mvc.perform(post("/api/v1/abonados").contentType(MediaType.APPLICATION_JSON).content("""
                         {"nombre":"Prueba HTTP","email":"prueba-http@example.com","matricula":"9903TST",
-                         "fechaIni":"2026-11-01","fechaFin":"2026-11-30","idUsuario":1}
+                         "fechaIni":"2026-11-01","fechaFin":"2026-11-30","idUsuario":9223372036854775807}
                         """))
-                .andExpect(status().is(422))
-                .andExpect(jsonPath("$.detail", containsString("todavía no está disponible")));
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.detail").value("No existe el usuario indicado"));
 
+        assertEquals(cantidad, abonados.count());
         assertFalse(abonados.existsByMatricula("9903TST"));
     }
 

@@ -1,10 +1,13 @@
 package es.safareyes.parkingapp.dtos;
 
+import es.safareyes.parkingapp.validaciones.DeserializadorIdUsuario;
+import es.safareyes.parkingapp.validaciones.MatriculaValida;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.Size;
+import tools.jackson.databind.annotation.JsonDeserialize;
 
 import java.time.LocalDate;
 
@@ -18,8 +21,8 @@ public record CrearAbonadoDTO(
         @Size(max = 150, message = "El email admite hasta 150 caracteres")
         String email,
 
-        @NotBlank(message = "La matrícula es obligatoria")
-        @Size(max = 7, message = "La matrícula admite hasta 7 caracteres")
+        @NotNull(message = "La matrícula es obligatoria")
+        @MatriculaValida
         String matricula,
 
         @NotNull(message = "La fecha de inicio es obligatoria")
@@ -29,6 +32,7 @@ public record CrearAbonadoDTO(
         LocalDate fechaFin,
 
         @Positive(message = "El identificador del usuario debe ser positivo")
+        @JsonDeserialize(using = DeserializadorIdUsuario.class)
         Long idUsuario
 ) {
 }

@@ -16,6 +16,7 @@ import es.safareyes.parkingapp.modelos.Tarifa;
 import es.safareyes.parkingapp.modelos.Ticket;
 import es.safareyes.parkingapp.modelos.TipoPlaza;
 import es.safareyes.parkingapp.repositorios.ITicketRepository;
+import es.safareyes.parkingapp.validaciones.ValidadorMatricula;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
@@ -90,14 +91,15 @@ public class TicketService {
     }
 
     public ImporteTicketDTO consultarImporteActual(String matricula) {
-        Ticket ticket = buscarActivoPorMatricula(matricula)
+        Ticket ticket = buscarActivoPorMatricula(ValidadorMatricula.normalizar(matricula))
                 .orElseThrow(() -> new ElementoNoEncontrado("No hay un ticket activo para esa matrícula"));
         return ticketMapper.toImporteDto(ticket, consultarImporteActual(ticket.getIdTicket()));
     }
 
     @Transactional
     public TicketDTO pagarTicket(PagarTicketDTO dto) {
-        Ticket ticket = ticketRepository.findByMatriculaAndEstadoParaActualizar(dto.matricula(), EstadoTicket.ACTIVO)
+        String matricula = ValidadorMatricula.normalizar(dto.matricula());
+        Ticket ticket = ticketRepository.findByMatriculaAndEstadoParaActualizar(matricula, EstadoTicket.ACTIVO)
                 .orElseThrow(() -> new ElementoNoEncontrado("No hay un ticket activo para esa matrícula"));
         return ticketMapper.toDto(pagar(ticket));
     }
@@ -112,21 +114,19 @@ public class TicketService {
 
     @Transactional
     public Ticket crearEntrada(String matricula, TipoPlaza tipo) {
-        if (matricula == null || matricula.isBlank() || matricula.length() > 7) {
-            throw new IllegalArgumentException("La matrícula es obligatoria y admite hasta 7 caracteres");
-        }
-        if (tieneTicketActivo(matricula)) {
+        String matriculaNormalizada = ValidadorMatricula.normalizar(matricula);
+        if (tieneTicketActivo(matriculaNormalizada)) {
             throw new IllegalStateException("La matrícula ya tiene un ticket activo");
         }
         LocalDateTime entrada = LocalDateTime.now();
         Tarifa tarifa = tarifaService.obtenerTarifaVigente(entrada.toLocalDate());
-        Abonado abonado = abonadoService.buscarVigentePorMatricula(matricula, entrada.toLocalDate()).orElse(null);
+        Abonado abonado = abonadoService.buscarVigentePorMatricula(matriculaNormalizada, entrada.toLocalDate()).orElse(null);
         Plaza plaza = plazaService.buscarPrimeraLibre(tipo)
-                .orElseThrow(() -> new IllegalStateException("No hay plazas libres del tipo solicitado"));
+                .orElseThrow(() -> new ReglaNegocioException("No hay plazas disponibles del tipo solicitado"));
         plaza = plazaService.cambiarEstado(plaza.getIdPlaza(), EstadoPlaza.LIBRE, EstadoPlaza.OCUPADA);
 
         Ticket ticket = Ticket.builder()
-                .matricula(matricula)
+                .matricula(matriculaNormalizada)
                 .horaEntrada(entrada)
                 .estado(EstadoTicket.ACTIVO)
                 .plaza(plaza)

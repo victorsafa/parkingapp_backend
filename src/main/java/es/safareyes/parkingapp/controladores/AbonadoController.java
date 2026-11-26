@@ -3,7 +3,6 @@ package es.safareyes.parkingapp.controladores;
 import es.safareyes.parkingapp.conversores.AbonadoMapper;
 import es.safareyes.parkingapp.dtos.AbonadoDTO;
 import es.safareyes.parkingapp.dtos.CrearAbonadoDTO;
-import es.safareyes.parkingapp.excepciones.ReglaNegocioException;
 import es.safareyes.parkingapp.servicios.AbonadoService;
 import jakarta.validation.Valid;
 import lombok.AllArgsConstructor;
@@ -21,9 +20,6 @@ public class AbonadoController {
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     public AbonadoDTO crearAbonado(@Valid @RequestBody CrearAbonadoDTO dto) {
-        if (dto.idUsuario() != null) {
-            throw new ReglaNegocioException("La asociación del abonado con un usuario todavía no está disponible");
-        }
-        return abonadoMapper.toDto(abonadoService.crearAbonado(abonadoMapper.toEntity(dto)));
+        return abonadoMapper.toDto(abonadoService.crearAbonado(abonadoMapper.toEntity(dto), dto.idUsuario()));
     }
 }

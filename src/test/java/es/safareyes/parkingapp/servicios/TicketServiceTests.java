@@ -50,7 +50,7 @@ class TicketServiceTests {
         plaza = Plaza.builder().idPlaza(1L).estado(EstadoPlaza.OCUPADA).build();
         ticket = Ticket.builder()
                 .idTicket(1L)
-                .matricula("1234ABC")
+                .matricula("1234BCD")
                 .horaEntrada(LocalDateTime.now().minusMinutes(60).plusSeconds(30))
                 .estado(EstadoTicket.ACTIVO)
                 .tarifa(tarifa)
@@ -63,9 +63,9 @@ class TicketServiceTests {
 
     @Test
     void rechazaMatriculaConTicketActivo() {
-        when(ticketRepository.existsByMatriculaAndEstado("1234ABC", EstadoTicket.ACTIVO)).thenReturn(true);
+        when(ticketRepository.existsByMatriculaAndEstado("1234BCD", EstadoTicket.ACTIVO)).thenReturn(true);
 
-        assertThrows(IllegalStateException.class, () -> ticketService.crearEntrada("1234ABC", TipoPlaza.NORMAL));
+        assertThrows(IllegalStateException.class, () -> ticketService.crearEntrada("1234BCD", TipoPlaza.NORMAL));
 
         verify(ticketRepository, never()).save(any());
         verifyNoInteractions(plazaService);
@@ -75,11 +75,11 @@ class TicketServiceTests {
     void entradaAsociaTarifaAbonadoYPlazaOcupada() {
         Abonado abonado = Abonado.builder().idAbonado(3L).build();
         when(tarifaService.obtenerTarifaVigente(any())).thenReturn(tarifa);
-        when(abonadoService.buscarVigentePorMatricula(eq("1234ABC"), any())).thenReturn(Optional.of(abonado));
+        when(abonadoService.buscarVigentePorMatricula(eq("1234BCD"), any())).thenReturn(Optional.of(abonado));
         when(plazaService.buscarPrimeraLibre(TipoPlaza.NORMAL)).thenReturn(Optional.of(plaza));
         when(plazaService.cambiarEstado(1L, EstadoPlaza.LIBRE, EstadoPlaza.OCUPADA)).thenReturn(plaza);
 
-        Ticket entrada = ticketService.crearEntrada("1234ABC", TipoPlaza.NORMAL);
+        Ticket entrada = ticketService.crearEntrada("1234BCD", TipoPlaza.NORMAL);
 
         assertEquals(EstadoTicket.ACTIVO, entrada.getEstado());
         assertSame(tarifa, entrada.getTarifa());
@@ -94,7 +94,7 @@ class TicketServiceTests {
         when(tarifaService.obtenerTarifaVigente(any())).thenReturn(tarifa);
         when(plazaService.buscarPrimeraLibre(TipoPlaza.NORMAL)).thenReturn(Optional.empty());
 
-        assertThrows(IllegalStateException.class, () -> ticketService.crearEntrada("1234ABC", TipoPlaza.NORMAL));
+        assertThrows(ReglaNegocioException.class, () -> ticketService.crearEntrada("1234BCD", TipoPlaza.NORMAL));
 
         verify(ticketRepository, never()).save(any());
         verify(plazaService, never()).cambiarEstado(anyLong(), any(), any());
@@ -104,7 +104,7 @@ class TicketServiceTests {
     void entradaSinTarifaNoOcupaPlaza() {
         when(tarifaService.obtenerTarifaVigente(any())).thenThrow(new IllegalStateException("Sin tarifa"));
 
-        assertThrows(IllegalStateException.class, () -> ticketService.crearEntrada("1234ABC", TipoPlaza.NORMAL));
+        assertThrows(IllegalStateException.class, () -> ticketService.crearEntrada("1234BCD", TipoPlaza.NORMAL));
 
         verifyNoInteractions(plazaService);
         verify(ticketRepository, never()).save(any());
@@ -175,7 +175,7 @@ class TicketServiceTests {
 
     @Test
     void abonadoVigenteConsultaCero() {
-        when(abonadoService.estaVigente(eq("1234ABC"), any())).thenReturn(true);
+        when(abonadoService.estaVigente(eq("1234BCD"), any())).thenReturn(true);
 
         assertEquals(new BigDecimal("0.00"), ticketService.consultarImporteActual(1L));
     }
@@ -222,7 +222,7 @@ class TicketServiceTests {
     @Test
     void pagoDeAbonadoVigenteEsCero() {
         Abonado abonado = Abonado.builder().idAbonado(3L).build();
-        when(abonadoService.buscarVigentePorMatricula(eq("1234ABC"), any())).thenReturn(Optional.of(abonado));
+        when(abonadoService.buscarVigentePorMatricula(eq("1234BCD"), any())).thenReturn(Optional.of(abonado));
         when(plazaService.cambiarEstado(1L, EstadoPlaza.OCUPADA, EstadoPlaza.LIBRE)).thenReturn(plaza);
 
         Ticket pagado = ticketService.pagarTicket(1L);
@@ -238,7 +238,7 @@ class TicketServiceTests {
     @Test
     void abonoCaducadoAlPagarNoEximeDelPago() {
         ticket.setAbonado(Abonado.builder().idAbonado(3L).build());
-        when(abonadoService.buscarVigentePorMatricula(eq("1234ABC"), any())).thenReturn(Optional.empty());
+        when(abonadoService.buscarVigentePorMatricula(eq("1234BCD"), any())).thenReturn(Optional.empty());
         when(plazaService.cambiarEstado(1L, EstadoPlaza.OCUPADA, EstadoPlaza.LIBRE)).thenReturn(plaza);
 
         assertEquals(new BigDecimal("6.00"), ticketService.pagarTicket(1L).getImporte());

@@ -184,7 +184,7 @@ class TicketFiltrosControllerTests {
 
     @Test
     void devuelveUnaPaginaVaciaCuandoNoHayCoincidenciasExactas() throws Exception {
-        mvc.perform(get(RUTA).param("matricula", "9973"))
+        mvc.perform(get(RUTA).param("matricula", "9973FLX"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.content").isEmpty())
                 .andExpect(jsonPath("$.totalElements").value(0));

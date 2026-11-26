@@ -1,11 +1,11 @@
 package es.safareyes.parkingapp.dtos;
 
-import jakarta.validation.constraints.NotBlank;
-import jakarta.validation.constraints.Size;
+import es.safareyes.parkingapp.validaciones.MatriculaValida;
+import jakarta.validation.constraints.NotNull;
 
 public record PagarTicketDTO(
-        @NotBlank(message = "La matrícula es obligatoria")
-        @Size(max = 7, message = "La matrícula admite hasta 7 caracteres")
+        @NotNull(message = "La matrícula es obligatoria")
+        @MatriculaValida
         String matricula
 ) {
 }
