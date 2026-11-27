@@ -114,3 +114,114 @@ fila afectada antes de confirmar la transacción. No cambiar IDs, roles ni relac
 No poner contraseñas en SQL, argumentos del proceso, historial, logs ni repositorio.
 Después iniciar sesión normalmente por email y contraseña para obtener el JWT.
 Este restablecimiento no se ha ejecutado sobre las cuentas reales.
+
+## Pruebas con PostgreSQL aislado
+
+Ejecuta la suite completa desde la raíz del repositorio:
+
+```bash
+./scripts/test.sh
+```
+
+Requisitos: JDK 25, PostgreSQL con `initdb`, `pg_ctl`, `createdb` y `pg_config`,
+Python 3 y OpenSSL. Ejecutar como usuario normal (PostgreSQL no admite `initdb`
+como root). Si los binarios no están en la ruta indicada por `pg_config`, define
+`PG_BIN`, por ejemplo `PG_BIN=/usr/lib/postgresql/16/bin ./scripts/test.sh`.
+
+El script crea un clúster temporal vacío en `/tmp`, escucha únicamente en
+`127.0.0.1` en un puerto dinámico y crea la base `parkingapp_test` con su propio
+usuario. Genera un secreto JWT efímero si no se proporciona
+`PARKINGAPP_JWT_SECRETO`. Al terminar, incluso si Maven falla, detiene esa
+instancia y elimina exclusivamente su directorio temporal.
+
+Las diez clases de integración usan `@PruebaIntegracion`, que activa el perfil
+`test` y fija la conexión temporal mediante un inicializador. Una ejecución
+directa de `./mvnw test` sin el entorno del script falla antes de abrir la conexión;
+no recurre a la base principal. No basta con activar `-Dspring.profiles.active=test`:
+el script también prepara la instancia independiente.
+
+El esquema de pruebas se genera desde las entidades JPA (`create-drop`), con
+sus restricciones de integridad; no copia datos de la base principal. Cada
+prueba crea sus datos y los revierte. La prueba de serialización sin transacción
+confirma su fixture para poder leerlo desde las peticiones y lo elimina en un
+`finally`. Las matrículas literales son datos locales de cada prueba, y los IDs
+se obtienen de las inserciones, sin depender de las secuencias de otra ejecución.
+
+Se pueden pasar opciones a Maven, por ejemplo:
+
+```bash
+./scripts/test.sh -Dtest=AutorizacionTests,MatriculasControllerTests
+./scripts/test.sh -Dsurefire.runOrder=random
+```
+
+## Restablecer las claves de ADMIN y OPERADOR
+
+La herramienta local `scripts/restablecer-claves.sh` utiliza el mismo
+`BCryptPasswordEncoder` de Spring Security que la aplicación. BCrypt es un hash
+con sal, no un cifrado reversible. No es necesario conocer las claves anteriores.
+
+Destinos exclusivos:
+
+- `javier@parkcontrol.es`, rol `ADMIN`.
+- `ana@parkcontrol.es`, rol `OPERADOR`.
+
+Lee la conexión habitual de `src/main/resources/application.properties` y exige
+el destino revisado: `localhost:5432/postgres`, esquema `parkingapp`. No utiliza
+el perfil `test`, no inicia Spring, no ejecuta pruebas ni cambia endpoints.
+
+### Desde IntelliJ
+
+Abre **Terminal**, situado en la raíz del proyecto (no la consola **Run**):
+
+```bash
+./scripts/restablecer-claves.sh --check
+./scripts/restablecer-claves.sh
+```
+
+El primer comando solo comprueba usuarios, roles, estado y formato del hash, sin
+mostrarlo. El segundo solicita cada nueva contraseña dos veces con entrada
+oculta. Usa al menos 8 caracteres y como máximo 72 bytes UTF-8 (algunos caracteres
+ocupan varios bytes). No escribas las claves como argumentos del comando ni las
+pegues en archivos, configuraciones de ejecución o chats.
+
+La herramienta bloquea únicamente las filas de estos usuarios, comprueba sus
+roles y actualiza exclusivamente `contrasena`. Confirma los dos cambios juntos;
+si falla una validación o actualización, revierte la transacción. No activa
+usuarios inactivos, cambia roles ni borra datos. Los hashes se generan en memoria;
+las contraseñas en claro no se envían a PostgreSQL ni se imprimen. No ejecutar con
+trazas HTTP/JVM adicionales que registren cuerpos de peticiones.
+
+### Comprobar desde DBeaver
+
+Conecta a la base habitual `postgres` en `localhost:5432`. Ejecuta esta consulta,
+antes y después del restablecimiento; no muestra contraseñas ni hashes:
+
+```sql
+SELECT email, rol, activo,
+       contrasena ~ '^\$2[aby]\$[0-9]{2}\$[./A-Za-z0-9]{53}$' AS formato_bcrypt
+FROM parkingapp.usuarios
+WHERE email IN ('javier@parkcontrol.es', 'ana@parkcontrol.es')
+ORDER BY email;
+```
+
+Para introducir las contraseñas, utiliza el script en la Terminal de IntelliJ o
+en una terminal del sistema. No pegues claves en el editor SQL de DBeaver: puede
+conservar el historial. Este procedimiento no necesita `pgcrypto` ni cambios en
+la configuración de PostgreSQL.
+
+### Comprobar el inicio de sesión real
+
+Arranca ParkingApp normalmente desde IntelliJ con su base habitual y su secreto
+JWT, en el puerto 8080. Después, desde Terminal:
+
+```bash
+./scripts/restablecer-claves.sh --verify-login
+```
+
+Introduce de nuevo las claves (entrada oculta). La herramienta llama al endpoint
+existente `POST http://localhost:8080/api/v1/auth/login` para cada usuario. Debes
+ver `login HTTP 200` para ambos. No muestra los JWT ni guarda las respuestas.
+Un `401` indica que el inicio de sesión ha sido rechazado; si hay un error de
+conexión, comprueba que la aplicación esté arrancada en ese puerto. Puedes
+repetir la consulta de DBeaver para verificar que los roles siguen siendo ADMIN
+y OPERADOR.

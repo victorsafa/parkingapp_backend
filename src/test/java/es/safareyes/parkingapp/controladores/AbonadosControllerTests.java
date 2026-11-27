@@ -6,7 +6,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
+import es.safareyes.parkingapp.soporte.PruebaIntegracion;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -23,7 +23,7 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
-@SpringBootTest
+@PruebaIntegracion
 @AutoConfigureMockMvc
 @WithMockUser(roles = "ADMIN")
 @Transactional
@@ -110,8 +110,8 @@ class AbonadosControllerTests {
 
     private long crearUsuario(String nombre) {
         return jdbc.queryForObject("""
-                INSERT INTO parkingapp.usuarios (nombre, email, contrasena, rol)
-                VALUES (?, ?, ?, 'ABONADO') RETURNING id_usuario
+                INSERT INTO parkingapp.usuarios (nombre, email, contrasena, rol, activo)
+                VALUES (?, ?, ?, 'ABONADO', true) RETURNING id_usuario
                 """, Long.class, nombre, "usuario-" + nombre + "-paso5@example.com", CLAVE_FICTICIA);
     }
 

@@ -15,12 +15,12 @@ import es.safareyes.parkingapp.repositorios.ITicketRepository;
 import jakarta.persistence.EntityManager;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
+import es.safareyes.parkingapp.soporte.PruebaIntegracion;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
 import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.web.servlet.MockMvc;
-import org.springframework.transaction.annotation.Propagation;
+import org.springframework.test.context.transaction.TestTransaction;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandlerMapping;
 import tools.jackson.databind.ObjectMapper;
@@ -36,7 +36,7 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
-@SpringBootTest
+@PruebaIntegracion
 @AutoConfigureMockMvc
 @WithMockUser(roles = "ADMIN")
 @Transactional
@@ -258,20 +258,36 @@ class ControladoresTests {
     }
 
     @Test
-    @Transactional(propagation = Propagation.NOT_SUPPORTED)
     void listadoYDetalleSerializanRelacionesSinTransaccionDelTest() throws Exception {
-        String respuesta = mvc.perform(get("/api/v1/tickets").param("size", "2"))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.content").isArray())
-                .andReturn().getResponse().getContentAsString();
-
-        for (var ticket : objectMapper.readTree(respuesta).get("content")) {
+        Plaza plaza = crearPlaza(EstadoPlaza.OCUPADA);
+        Tarifa tarifa = crearTarifaActual();
+        var creado = tickets.saveAndFlush(es.safareyes.parkingapp.modelos.Ticket.builder()
+                .matricula("9903TST").plaza(plaza).tarifa(tarifa).estado(EstadoTicket.ACTIVO)
+                .horaEntrada(LocalDateTime.now()).build());
+        Long id = creado.getIdTicket();
+        TestTransaction.flagForCommit();
+        TestTransaction.end();
+        try {
+            String respuesta = mvc.perform(get("/api/v1/tickets").param("size", "2"))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.content.length()").value(1))
+                    .andReturn().getResponse().getContentAsString();
+            var ticket = objectMapper.readTree(respuesta).get("content").get(0);
+            assertEquals(id.longValue(), ticket.get("idTicket").asLong());
             assertTrue(ticket.get("plaza").isObject());
             assertTrue(ticket.get("tarifa").isObject());
             assertTrue(ticket.get("promociones").isArray());
-            mvc.perform(get("/api/v1/tickets/{id}", ticket.get("idTicket").asLong()))
+            mvc.perform(get("/api/v1/tickets/{id}", id))
                     .andExpect(status().isOk())
                     .andExpect(jsonPath("$.promociones").isArray());
+        } finally {
+            TestTransaction.start();
+            tickets.deleteById(id);
+            tickets.flush();
+            plazas.deleteById(plaza.getIdPlaza());
+            tarifas.deleteById(tarifa.getIdTarifa());
+            TestTransaction.flagForCommit();
+            TestTransaction.end();
         }
     }
 

@@ -1,9 +1,9 @@
 package es.safareyes.parkingapp;
 
 import org.junit.jupiter.api.Test;
-import org.springframework.boot.test.context.SpringBootTest;
+import es.safareyes.parkingapp.soporte.PruebaIntegracion;
 
-@SpringBootTest
+@PruebaIntegracion
 class ParkingappApplicationTests {
 
     @Test
