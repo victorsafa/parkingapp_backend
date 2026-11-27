@@ -1,0 +1,48 @@
+[33mcommit e8bb2feb7dfeff90bb3839d6b876663ed50d29b6[m[33m ([m[1;36mHEAD[m[33m -> [m[1;32mmaster[m[33m)[m
+Author: victorsafa <vrebollosegura@safareyes.es>
+Date:   Wed Nov 25 20:22:28 2026 +0100
+
+    Backend completo - promociones en desarrollo
+
+ .gitignore                                                                          |   1 [32m+[m
+ src/main/java/es/safareyes/parkingapp/controladores/.gitkeep                        |   0
+ src/main/java/es/safareyes/parkingapp/controladores/AbonadoController.java          |  29 [32m+++++[m
+ src/main/java/es/safareyes/parkingapp/controladores/ErrorGlobalController.java      | 111 [32m+++++++++++++++++++[m
+ src/main/java/es/safareyes/parkingapp/controladores/InformeController.java          |  34 [32m++++++[m
+ src/main/java/es/safareyes/parkingapp/controladores/PlazaController.java            |  59 [32m++++++++++[m
+ src/main/java/es/safareyes/parkingapp/controladores/PromocionController.java        |  25 [32m+++++[m
+ src/main/java/es/safareyes/parkingapp/controladores/TarifaController.java           |  34 [32m++++++[m
+ src/main/java/es/safareyes/parkingapp/controladores/TicketController.java           |  66 [32m+++++++++++[m
+ src/main/java/es/safareyes/parkingapp/conversores/.gitkeep                          |   0
+ src/main/java/es/safareyes/parkingapp/conversores/AbonadoMapper.java                |  23 [32m++++[m
+ src/main/java/es/safareyes/parkingapp/conversores/PlazaMapper.java                  |  30 [32m+++++[m
+ src/main/java/es/safareyes/parkingapp/conversores/PromocionMapper.java              |  15 [32m+++[m
+ src/main/java/es/safareyes/parkingapp/conversores/TarifaMapper.java                 |  21 [32m++++[m
+ src/main/java/es/safareyes/parkingapp/conversores/TicketMapper.java                 |  22 [32m++++[m
+ src/main/java/es/safareyes/parkingapp/dtos/AbonadoDTO.java                          |  14 [32m+++[m
+ src/main/java/es/safareyes/parkingapp/dtos/AplicarPromocionDTO.java                 |  11 [32m++[m
+ src/main/java/es/safareyes/parkingapp/dtos/CambiarEstadoPlazaDTO.java               |  10 [32m++[m
+ src/main/java/es/safareyes/parkingapp/dtos/CrearAbonadoDTO.java                     |  34 [32m++++++[m
+ src/main/java/es/safareyes/parkingapp/dtos/CrearEntradaDTO.java                     |  16 [32m+++[m
+ src/main/java/es/safareyes/parkingapp/dtos/CrearPlazaDTO.java                       |  24 [32m++++[m
+ src/main/java/es/safareyes/parkingapp/dtos/CrearTarifaDTO.java                      |  28 [32m+++++[m
+ src/main/java/es/safareyes/parkingapp/dtos/ImporteTicketDTO.java                    |  10 [32m++[m
+ src/main/java/es/safareyes/parkingapp/dtos/OcupacionActualView.java                 |  10 [32m++[m
+ src/main/java/es/safareyes/parkingapp/dtos/PagarTicketDTO.java                      |  11 [32m++[m
+ src/main/java/es/safareyes/parkingapp/dtos/PlazaDTO.java                            |  13 [32m+++[m
+ src/main/java/es/safareyes/parkingapp/dtos/PromocionDTO.java                        |  12 [32m++[m
+ src/main/java/es/safareyes/parkingapp/dtos/RecaudacionDiariaView.java               |  11 [32m++[m
+ src/main/java/es/safareyes/parkingapp/dtos/RecaudacionPorEstadoDto.java             |  11 [32m++[m
+ src/main/java/es/safareyes/parkingapp/dtos/TarifaDTO.java                           |  13 [32m+++[m
+ src/main/java/es/safareyes/parkingapp/dtos/TicketDTO.java                           |  24 [32m++++[m
+ src/main/java/es/safareyes/parkingapp/excepciones/.gitkeep                          |   0
+ src/main/java/es/safareyes/parkingapp/excepciones/ElementoDuplicado.java            |   8 [32m++[m
+ src/main/java/es/safareyes/parkingapp/excepciones/ElementoNoEncontrado.java         |   8 [32m++[m
+ src/main/java/es/safareyes/parkingapp/excepciones/ReglaNegocioException.java        |   8 [32m++[m
+ src/main/java/es/safareyes/parkingapp/excepciones/RelacionNoEncontrada.java         |   8 [32m++[m
+ src/test/java/es/safareyes/parkingapp/controladores/ControladoresTests.java         | 412 [32m++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++[m
+ src/test/java/es/safareyes/parkingapp/controladores/CrearPlazaControllerTests.java  | 188 [32m+++++++++++++++++++++++++++++++[m
+ src/test/java/es/safareyes/parkingapp/controladores/ErrorGlobalControllerTests.java |  58 [32m++++++++++[m
+ src/test/java/es/safareyes/parkingapp/controladores/PromocionesControllerTests.java | 266 [32m++++++++++++++++++++++++++++++++++++++++++++[m
+ src/test/java/es/safareyes/parkingapp/conversores/ConversoresTests.java             | 183 [32m++++++++++++++++++++++++++++++[m
+ 41 files changed, 1861 insertions(+)
