@@ -20,8 +20,18 @@ public class Usuario {
     @Column(name = "nombre", nullable = false, length = 100)
     private String nombre;
 
+    @Column(name = "email", nullable = false, unique = true, length = 150)
+    private String email;
+
     @Column(name = "contrasena", nullable = false, length = 255)
     private String contrasena;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "rol", nullable = false, length = 20)
+    private Rol rol;
+
+    @Column(name = "activo", nullable = false)
+    private boolean activo;
 
     @OneToOne(mappedBy = "usuario", fetch = FetchType.LAZY)
     @ToString.Exclude

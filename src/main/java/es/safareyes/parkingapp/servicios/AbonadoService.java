@@ -7,6 +7,7 @@ import es.safareyes.parkingapp.repositorios.IUsuarioRepository;
 import es.safareyes.parkingapp.validaciones.ValidadorMatricula;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
@@ -44,11 +45,13 @@ public class AbonadoService {
     }
 
     @Transactional
+    @PreAuthorize("hasRole('ADMIN')")
     public Abonado crearAbonado(Abonado abonado) {
         return crearAbonado(abonado, null);
     }
 
     @Transactional
+    @PreAuthorize("hasRole('ADMIN')")
     public Abonado crearAbonado(Abonado abonado, Long idUsuario) {
         if (abonado == null || abonado.getIdAbonado() != null) {
             throw new IllegalArgumentException("Debe indicarse un abonado nuevo sin identificador");

@@ -5,6 +5,7 @@ import es.safareyes.parkingapp.modelos.Tarifa;
 import es.safareyes.parkingapp.repositorios.ITarifaRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
@@ -25,6 +26,7 @@ public class TarifaService {
     }
 
     @Transactional
+    @PreAuthorize("hasRole('ADMIN')")
     public Tarifa crearTarifa(Tarifa tarifa) {
         if (tarifa == null || tarifa.getIdTarifa() != null) {
             throw new IllegalArgumentException("Debe indicarse una tarifa nueva sin identificador");

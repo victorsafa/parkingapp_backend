@@ -1,6 +1,7 @@
 package es.safareyes.parkingapp.servicios;
 
 import es.safareyes.parkingapp.conversores.TicketMapper;
+import es.safareyes.parkingapp.seguridad.PermisosTickets;
 import es.safareyes.parkingapp.dtos.CrearEntradaDTO;
 import es.safareyes.parkingapp.dtos.ImporteTicketDTO;
 import es.safareyes.parkingapp.dtos.PagarTicketDTO;
@@ -23,6 +24,7 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
@@ -52,6 +54,7 @@ public class TicketService {
         this.ticketMapper = ticketMapper;
     }
 
+    @PreAuthorize("hasAnyRole('ADMIN', 'OPERADOR', 'ABONADO')")
     public Page<TicketDTO> listarTicketsDto(EstadoTicket estado, String matricula, LocalDateTime desde,
                                             LocalDateTime hasta, Integer planta, Pageable pagina) {
         if (desde != null && hasta != null && desde.isAfter(hasta)) {
@@ -62,6 +65,11 @@ public class TicketService {
         }
 
         Specification<Ticket> filtros = Specification.unrestricted();
+        if (PermisosTickets.esAbonado()) {
+            Long idUsuario = PermisosTickets.idUsuario();
+            filtros = filtros.and((ticket, consulta, cb) ->
+                    cb.equal(ticket.get("abonado").get("usuario").get("idUsuario"), idUsuario));
+        }
         if (estado != null) {
             filtros = filtros.and((ticket, consulta, cb) -> cb.equal(ticket.get("estado"), estado));
         }
@@ -81,15 +89,18 @@ public class TicketService {
         return ticketRepository.findAll(filtros, pagina).map(ticketMapper::toDto);
     }
 
+    @PreAuthorize("hasAnyRole('ADMIN', 'OPERADOR') or (hasRole('ABONADO') and @permisosTickets.esPropio(#idTicket))")
     public TicketDTO obtenerDetalleDto(Long idTicket) {
         return ticketMapper.toDto(obtenerDetalle(idTicket));
     }
 
     @Transactional
+    @PreAuthorize("hasAnyRole('ADMIN', 'OPERADOR')")
     public TicketDTO crearEntrada(CrearEntradaDTO dto) {
         return ticketMapper.toDto(crearEntrada(dto.matricula(), dto.tipo()));
     }
 
+    @PreAuthorize("hasAnyRole('ADMIN', 'OPERADOR')")
     public ImporteTicketDTO consultarImporteActual(String matricula) {
         Ticket ticket = buscarActivoPorMatricula(ValidadorMatricula.normalizar(matricula))
                 .orElseThrow(() -> new ElementoNoEncontrado("No hay un ticket activo para esa matrícula"));
@@ -97,6 +108,7 @@ public class TicketService {
     }
 
     @Transactional
+    @PreAuthorize("hasAnyRole('ADMIN', 'OPERADOR')")
     public TicketDTO pagarTicket(PagarTicketDTO dto) {
         String matricula = ValidadorMatricula.normalizar(dto.matricula());
         Ticket ticket = ticketRepository.findByMatriculaAndEstadoParaActualizar(matricula, EstadoTicket.ACTIVO)
@@ -113,6 +125,7 @@ public class TicketService {
     }
 
     @Transactional
+    @PreAuthorize("hasAnyRole('ADMIN', 'OPERADOR')")
     public Ticket crearEntrada(String matricula, TipoPlaza tipo) {
         String matriculaNormalizada = ValidadorMatricula.normalizar(matricula);
         if (tieneTicketActivo(matriculaNormalizada)) {
@@ -137,11 +150,13 @@ public class TicketService {
         return ticketRepository.save(ticket);
     }
 
+    @PreAuthorize("hasAnyRole('ADMIN', 'OPERADOR') or (hasRole('ABONADO') and @permisosTickets.esPropio(#idTicket))")
     public Ticket obtenerDetalle(Long idTicket) {
         return ticketRepository.findDetalleById(idTicket)
                 .orElseThrow(() -> new ElementoNoEncontrado("No existe el ticket"));
     }
 
+    @PreAuthorize("hasAnyRole('ADMIN', 'OPERADOR')")
     public BigDecimal consultarImporteActual(Long idTicket) {
         Ticket ticket = obtenerDetalle(idTicket);
         if (ticket.getEstado() == EstadoTicket.PAGADO) {
@@ -156,6 +171,7 @@ public class TicketService {
     }
 
     @Transactional
+    @PreAuthorize("hasAnyRole('ADMIN', 'OPERADOR')")
     public Ticket pagarTicket(Long idTicket) {
         Ticket ticket = ticketRepository.findByIdParaActualizar(idTicket)
                 .orElseThrow(() -> new ElementoNoEncontrado("No existe el ticket"));

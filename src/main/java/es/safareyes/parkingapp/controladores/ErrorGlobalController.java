@@ -8,6 +8,8 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.core.AuthenticationException;
 import org.springframework.validation.FieldError;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.MissingServletRequestParameterException;
@@ -22,6 +24,16 @@ import java.util.Map;
 
 @RestControllerAdvice
 public class ErrorGlobalController {
+
+    @ExceptionHandler(AuthenticationException.class)
+    public ProblemDetail autenticacionNoValida() {
+        return construir(HttpStatus.UNAUTHORIZED, "No autorizado", "No se pudo autenticar la solicitud");
+    }
+
+    @ExceptionHandler(AccessDeniedException.class)
+    public ProblemDetail accesoDenegado() {
+        return construir(HttpStatus.FORBIDDEN, "Acceso denegado", "No tienes permisos para esta operación");
+    }
 
     @ExceptionHandler(ElementoNoEncontrado.class)
     public ProblemDetail elementoNoEncontrado(ElementoNoEncontrado e) {

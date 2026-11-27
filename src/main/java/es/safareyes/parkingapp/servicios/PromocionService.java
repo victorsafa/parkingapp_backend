@@ -12,6 +12,7 @@ import es.safareyes.parkingapp.repositorios.IPromocionRepository;
 import es.safareyes.parkingapp.repositorios.ITicketRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
@@ -24,6 +25,7 @@ public class PromocionService {
     private final IPromocionRepository promocionRepository;
     private final ITicketRepository ticketRepository;
 
+    @PreAuthorize("hasAnyRole('ADMIN', 'OPERADOR')")
     public List<Promocion> listarActivas() {
         return promocionRepository.findByActivaTrue();
     }
@@ -40,6 +42,7 @@ public class PromocionService {
     }
 
     @Transactional
+    @PreAuthorize("hasAnyRole('ADMIN', 'OPERADOR')")
     public Promocion asociarATicket(Long idPromocion, Long idTicket) {
         Promocion promocion = promocionRepository.findByIdParaActualizar(idPromocion)
                 .orElseThrow(() -> new RelacionNoEncontrada("No existe la promoción"));

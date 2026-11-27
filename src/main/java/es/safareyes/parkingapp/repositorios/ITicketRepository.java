@@ -26,6 +26,8 @@ public interface ITicketRepository
         extends JpaRepository<Ticket, Long>,
         JpaSpecificationExecutor<Ticket> {
 
+    boolean existsByIdTicketAndAbonadoUsuarioIdUsuario(Long idTicket, Long idUsuario);
+
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("SELECT t FROM Ticket t WHERE t.idTicket = :id")
     Optional<Ticket> findByIdParaActualizar(@Param("id") Long id);
@@ -52,7 +54,7 @@ public interface ITicketRepository
     );
 
     @Override
-    @EntityGraph(attributePaths = {"plaza", "tarifa", "abonado", "promociones"})
+    @EntityGraph(attributePaths = {"plaza", "tarifa", "abonado"})
     Page<Ticket> findAll(Specification<Ticket> filtros, Pageable pagina);
 
     Optional<Ticket> findByIdTicket(

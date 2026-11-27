@@ -18,6 +18,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
+import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -37,6 +38,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 @SpringBootTest
 @AutoConfigureMockMvc
+@WithMockUser(roles = "ADMIN")
 @Transactional
 class ControladoresTests {
 
@@ -432,7 +434,7 @@ class ControladoresTests {
                 "GET /api/v1/tickets/{matricula}/importe", "POST /api/v1/tickets/{id}/descuentos",
                 "POST /api/v1/tickets/pagar", "GET /api/v1/tickets", "GET /api/v1/tickets/{id}",
                 "GET /api/v1/promociones", "POST /api/v1/abonados", "GET /api/v1/informes/recaudacion",
-                "GET /api/v1/informes/ocupacion"), rutas);
+                "GET /api/v1/informes/ocupacion", "POST /api/v1/auth/registro", "POST /api/v1/auth/login"), rutas);
     }
 
     private Plaza crearPlaza(EstadoPlaza estado) {

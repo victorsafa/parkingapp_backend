@@ -13,6 +13,7 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
@@ -26,6 +27,7 @@ public class PlazaService {
     private final IPlazaRepository plazaRepository;
 
     @Transactional
+    @PreAuthorize("hasRole('ADMIN')")
     public Plaza crearPlaza(Plaza plaza) {
         if (plaza == null || plaza.getIdPlaza() != null) {
             throw new ReglaNegocioException("Debe indicarse una plaza nueva sin identificador");
@@ -49,6 +51,7 @@ public class PlazaService {
         return plazaRepository.save(plaza);
     }
 
+    @PreAuthorize("hasAnyRole('ADMIN', 'OPERADOR')")
     public Page<Plaza> listarPlazas(Integer planta, TipoPlaza tipo, EstadoPlaza estado, Pageable pageable) {
         if (planta != null && tipo != null && estado != null) {
             return plazaRepository.findByPlantaAndTipoAndEstado(planta, tipo, estado, pageable);
@@ -71,6 +74,7 @@ public class PlazaService {
     }
 
     @Transactional
+    @PreAuthorize("hasAnyRole('ADMIN', 'OPERADOR')")
     public Plaza cambiarEstado(Long idPlaza, EstadoPlaza nuevoEstado) {
         Plaza plaza = plazaRepository.findById(idPlaza)
                 .orElseThrow(() -> new ElementoNoEncontrado("No existe la plaza"));
@@ -78,6 +82,7 @@ public class PlazaService {
     }
 
     @Transactional
+    @PreAuthorize("hasAnyRole('ADMIN', 'OPERADOR')")
     public Plaza cambiarEstado(Long idPlaza, EstadoPlaza estadoActual, EstadoPlaza nuevoEstado) {
         if (estadoActual == null || nuevoEstado == null) {
             throw new IllegalArgumentException("Los estados de la plaza son obligatorios");
