@@ -1,0 +1,19 @@
+{
+  "fecha": "2026-11-27T18:18:32.696Z",
+  "schema": "Postman Collection v2.1 válido",
+  "peticionesColeccion": 92,
+  "scripts": "Sintaxis JavaScript válida en todas las peticiones",
+  "baseUrl": "http://localhost:8080",
+  "alcance": "Solo consultas sin escritura; no se ha ejecutado el flujo completo con roles ni los fixtures opcionales.",
+  "peticionesEjecutadas": 6,
+  "aserciones": 14,
+  "fallos": [],
+  "casos": [
+    "Disponibilidad pública",
+    "Disponibilidad filtrada",
+    "Tarifa vigente pública",
+    "Tarifa fecha inválida",
+    "Sin JWT",
+    "JWT inválido"
+  ]
+}

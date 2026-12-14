@@ -1,5 +1,7 @@
 package es.safareyes.parkingapp.seguridad;
-
+import org.springframework.web.cors.CorsConfiguration;
+import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
+import java.util.List;
 import jakarta.servlet.DispatcherType;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
@@ -82,7 +84,19 @@ public class ConfiguracionSeguridad {
                 new JwtClaimValidator<Instant>(JwtClaimNames.EXP, Objects::nonNull)));
         return decodificador;
     }
+    @Bean
+    UrlBasedCorsConfigurationSource configuracionCors() {
+        CorsConfiguration configuracion = new CorsConfiguration();
 
+        configuracion.setAllowedOrigins(List.of("http://localhost:4200"));
+        configuracion.setAllowedMethods(List.of("GET", "POST", "PATCH", "OPTIONS"));
+        configuracion.setAllowedHeaders(List.of("Authorization", "Content-Type"));
+
+        UrlBasedCorsConfigurationSource origen = new UrlBasedCorsConfigurationSource();
+        origen.registerCorsConfiguration("/api/**", configuracion);
+
+        return origen;
+    }
     @Bean
     SecurityFilterChain seguridadApi(HttpSecurity http, JwtDecoder decodificadorJwt, UsuariosSeguridad usuarios,
                                      @Qualifier("handlerExceptionResolver") HandlerExceptionResolver errores) throws Exception {
@@ -92,6 +106,7 @@ public class ConfiguracionSeguridad {
         };
 
         return http
+                .cors(cors -> cors.configurationSource(configuracionCors())) 
                 .csrf(AbstractHttpConfigurer::disable)
                 .httpBasic(AbstractHttpConfigurer::disable)
                 .formLogin(AbstractHttpConfigurer::disable)
